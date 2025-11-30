@@ -1,0 +1,393 @@
+#include <iostream>
+#include <iomanip>
+#include <vector>
+#include <string>
+#include <utility>  // For pair
+#include <map>      // For map
+#include <cmath>
+#include <limits>
+using namespace std;
+
+struct MenuItem {
+    string name;
+    double price;
+};
+
+struct OrderItem {
+    MenuItem item;
+    int quantity;
+};
+
+// dispaly restaurant info function
+void displayRestaurantInfo(const string& restaurantName, const string& restaurantLogo) {  
+    cout << restaurantLogo << "\n";
+    cout << "Welcome to " << restaurantName << "!\n";
+    cout << "--------------------------------------------\n";
+}
+
+void displayMenu(const vector<MenuItem>& menu) { // Menu function
+    cout << "------------------- Menu -------------------\n";
+    cout << setw(5) << "ID" << setw(25) << "Item" << setw(11) << "Price\n";
+    cout << "--------------------------------------------\n";
+    for (size_t i = 0; i < menu.size(); ++i) {
+        cout << setw(5) << i + 1 << setw(25) << menu[i].name << setw(10) << fixed 
+            << setprecision(2) << menu[i].price << "\n";
+    }
+    cout << "--------------------------------------------\n";
+}
+
+// order function
+void takeOrder(vector<OrderItem>& order, const vector<MenuItem>& menu) { 
+    int choice;
+    int quantity;
+
+    while (true) {
+        cout << "Enter the item number to order (0 to finish): ";
+        cin >> choice;
+
+        // Check for input failure
+        if (cin.fail()) {
+            cin.clear(); // Clear the error flag
+            cin.ignore(numeric_limits<streamsize>::max(), '\n'); // Ignore invaalid input
+            cout << "Invalid choice. Please enter a number.\n";
+            continue;
+        }
+
+        if (choice == 0) {
+            if (order.empty()) {
+                cout << "You have decided to order nothing.\n";
+            }
+            break;
+        }
+        else if (choice >= 1 && choice <= menu.size()) {
+            cout << "Enter quantity: ";
+            cin >> quantity;
+
+            // Check for input failure
+            if (cin.fail()) {
+                cin.clear(); // Clear the error flag
+                cin.ignore(numeric_limits<streamsize>::max(), '\n'); // Ignore bad input
+                cout << "Invalid quantity. Please enter a number.\n";
+                continue;
+            }
+
+            if (quantity > 0) {
+                order.push_back(OrderItem{ menu[choice - 1], quantity });
+            }
+            else {
+                cout << "Invalid quantity. Please enter a positive number.\n";
+            }
+        }
+        else {
+            cout << "Invalid choice. Please try again.\n";
+        }
+    }
+}
+
+double calculateTotal(const vector<OrderItem>& order) { // calculate total price of order
+    double total = 0;
+    for (const auto& item : order) {
+        total += item.quantity * item.item.price;
+    }
+    return total;
+}
+
+// function that calculate discount base on total price customer purchase
+pair<double, double> calculateDiscount(double total) { 
+    double discount = 0.0;
+    if (total > 200) {
+        discount = total * 0.20; // 20% discount
+    }
+    else if (total > 130) {
+        discount = total * 0.15; // 15% discount
+    }
+    else if (total > 80) {
+        discount = total * 0.10; // 10% discount
+    }
+    else if (total > 50) {
+        discount = total * 0.05; // 5% discount
+    }
+    double discountedTotal = total - discount;
+    return make_pair(discountedTotal, discount);
+}
+
+// make the decimal part in sen became more tidy
+double find_nearest_tenth(double discountedTotal) { 
+    // Extract decimal point 
+    double decimal_part = fmod(discountedTotal, 0.1);
+
+    //If the last digit of the decimal part >= 0.05，increase one to next digit
+    if (decimal_part >= 0.05) {
+        discountedTotal = ceil(discountedTotal * 10.0) / 10.0;
+    }
+    else {
+        //If the last digit of the decimal part <= 0.05，decrease one to next digit
+        discountedTotal = floor(discountedTotal * 10.0) / 10.0;
+    }
+
+    return discountedTotal;
+}
+
+// find the change that will return to customers
+pair<double, double> calculateChange(double discountedTotal, double total) { 
+    double change = 0.0;
+    double paid = 0.0;
+    char confirm;
+
+    while (true) {
+        cout << "Enter payment amount: RM ";
+        cin >> paid;
+
+        // Check for input failure
+        if (cin.fail()) {
+            cin.clear(); // Clear the error flag
+            cin.ignore(numeric_limits<streamsize>::max(), '\n'); // Ignore bad input
+            cout << "Invalid amount. Please enter a valid number.\n";
+            continue;
+        }
+
+        if (paid >= discountedTotal) {
+            change = paid - discountedTotal;
+
+            while (true) {
+                cout << "Confirm payment? (Y/N): ";
+                cin >> confirm;
+                confirm = toupper(confirm);
+
+                if (confirm == 'Y') {
+                    return make_pair(paid, change);
+                }
+                else if (confirm == 'N') {
+                    break; // Exit the confirmation loop to prompt for payment amount again
+                }
+                else {
+                    cout << "Invalid choice. Please enter Y or N.\n";
+                }
+            }
+        }
+        else {
+            cout << "The amount is not sufficient. Please try again.\n";
+        }
+    }
+}
+
+void printReceipt(const vector<OrderItem>& order, const string& customerName) { //print receipt function
+    map<string, pair<int, double>> itemTotals;
+
+    for (const auto& item : order) {
+        const string& itemName = item.item.name;
+        double itemPrice = item.item.price;
+        int itemQuantity = item.quantity;
+
+        if (itemTotals.find(itemName) == itemTotals.end()) {
+            itemTotals[itemName] = make_pair(itemQuantity, itemQuantity * itemPrice);
+        }
+        else {
+            itemTotals[itemName].first += itemQuantity;
+            itemTotals[itemName].second += itemQuantity * itemPrice;
+        }
+    }
+
+    cout << "\n------------------- Receipt -------------------\n";
+    cout << "Customer: " << customerName << "\n";
+    cout << setw(25) << "Item" << setw(10) << "Qty" << setw(10) << "Price\n";
+    cout << "------------------------------------------------\n";
+
+    for (const auto& entry : itemTotals) {
+        const string& itemName = entry.first;
+        int totalQuantity = entry.second.first;
+        double totalPrice = entry.second.second;
+
+        cout << setw(25) << itemName << setw(10) << totalQuantity << setw(10) << fixed << setprecision(2) << totalPrice << "\n";
+    }
+
+    cout << "------------------------------------------------\n";
+
+    double total = calculateTotal(order);
+    pair<double, double> discountResult = calculateDiscount(total);
+    double discountedTotal = discountResult.first;
+    double discount = discountResult.second;
+
+    discountedTotal = find_nearest_tenth(discountedTotal);
+
+    cout << setw(35) << "Total: " << right << setw(10) << fixed << setprecision(2) << total << "\n";
+    if (discount > 0) {
+        cout << setw(35) << "Discount: " << right << setw(10) << fixed << setprecision(2) << discount << "\n";
+        cout << "------------------------------------------------\n";
+        cout << setw(35) << "Discounted Total: " << right << setw(10) << fixed << setprecision(2) << discountedTotal << "\n";
+    }
+
+    pair<double, double> changeResult = calculateChange(discountedTotal, total); 
+    double paid = changeResult.first;
+    double change = changeResult.second;
+
+    cout << setw(35) << "Paid: RM" << right << setw(10) << fixed << setprecision(2) << paid << "\n";
+    cout << setw(35) << "Change: RM" << right << setw(10) << fixed << setprecision(2) << change << "\n";
+}
+
+// Global list to store all orders
+vector<OrderItem> allOrders;
+
+void printFoodOrderReport() {
+    map<string, pair<int, double>> itemTotals;
+
+    for (const auto& item : allOrders) {
+        const string& itemName = item.item.name;
+        double itemPrice = item.item.price;
+        int itemQuantity = item.quantity;
+
+        if (itemTotals.find(itemName) == itemTotals.end()) {
+            itemTotals[itemName] = make_pair(itemQuantity, itemQuantity * itemPrice);
+        }
+        else {
+            itemTotals[itemName].first += itemQuantity;
+            itemTotals[itemName].second += itemQuantity * itemPrice;
+        }
+    }
+
+    double total = calculateTotal(allOrders);
+    pair<double, double> discountResult = calculateDiscount(total);
+    double discountedTotal = discountResult.first;
+    double discount = discountResult.second;
+
+    cout << "\n------------------- Report -------------------\n";
+    cout << setw(25) << "Item" << setw(10) << "Qty" << setw(10) << "Price\n";
+    cout << "------------------------------------------------\n";
+
+    for (const auto& entry : itemTotals) {
+        const string& itemName = entry.first;
+        int totalQuantity = entry.second.first;
+        double totalPrice = entry.second.second;
+
+        cout << setw(25) << itemName << setw(10) << totalQuantity << setw(10) << fixed << setprecision(2) << totalPrice << "\n";
+    }
+
+    cout << "------------------------------------------------\n";
+
+    cout << setw(35) << "Total: " << right << setw(10) << fixed << setprecision(2) << total << "\n";
+}
+
+const int size = 28;
+string foodOrder[] = {
+    "Ham Sandwich", "Cheese Burger", "Double Cheese Burger", "Crispy Chicken Burger", "Double Crispy Chicken", 
+    "Beef Ramly Burger", "Double Beef Ramly Burger", "Chicken Chop", "Fried Rice Vermicelli", "Hainanese Chicken Rice", 
+    "Noodle", "Seafood Fried Rice", "Yangzhou Fried Rice", "Omurice", "Latte", "Mocha", "Black Coffee", "Cappuccino", 
+    "Chocolate milk", "Apple juice", "Watermelon juice", "Mixed fruit juice", "Manggo shake", "Dragon Fruit shake", 
+    "Banana Split", "French Fries", "Cheese Fries", "Small sausage"
+};
+
+void mainMenu(vector<OrderItem>& order, const vector<MenuItem>& menu, string& customerName) {
+    int choice;
+    char cont;
+
+    do {
+        cout << "\n--------------- Main Menu ---------------\n";
+        cout << "1. Place an order\n";
+        cout << "2. Review the report\n";
+        cout << "3. Exit the system\n";
+        cout << "-----------------------------------------\n";
+        cout << "Please enter your choice (1-3): ";
+
+        // Handle invalid input for choice
+        while (!(cin >> choice) || (choice < 1 || choice > 3)) { //if choice not a number
+            cin.clear(); // Clear the error flag
+            cin.ignore(numeric_limits<streamsize>::max(), '\n'); // Ignore bad input
+            cout << "Invalid choice. Please enter a number between 1 and 3.\n";
+            cout << "Please enter your choice (1-3): ";
+        }
+
+        // Clear the input buffer to handle any leftover newline character
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        switch (choice) {
+        case 1:
+            cout << "Please enter your name: ";
+            getline(cin, customerName);
+            displayMenu(menu);
+            takeOrder(order, menu);
+            printReceipt(order, customerName);
+            allOrders.insert(allOrders.end(), order.begin(), order.end());
+            order.clear();
+            break;
+
+        case 2:
+            printFoodOrderReport();
+            break;
+
+        case 3:
+            cout << "Thank you for using the system. Goodbye!\n";
+            return;  // Exit the system
+
+        default:
+            cout << "Invalid choice.\n";
+            break;
+        }
+
+        cout << "Would you like to return to the main menu? (Y/N): ";
+        cin >> cont;
+        cin.ignore(numeric_limits<streamsize>::max(), '\n'); // Clear leftover newline character
+        cont = toupper(cont);
+
+        // Handle invalid input for continuation choice
+        while (cont != 'Y' && cont != 'N') {
+            cout << "Invalid choice. Please enter Y or N.\n";
+            cout << "Would you like to return to the main menu? (Y/N): ";
+            cin >> cont;
+            cin.ignore(numeric_limits<streamsize>::max(), '\n'); // Clear leftover newline character
+            cont = toupper(cont);
+        }
+    } while (cont == 'Y'); // Exit the loop if cont is not 'Y'
+}
+
+int main() {
+    string restaurantName = "Gourmet Delights";
+    string restaurantLogo = R"(
+        _ _   _ _  _     _   _ _   _   _   _
+    |   |   | /  ]  |/  \   /  ] /  ]  | /  ] /  _] /  ]
+    | _   _ |/  /|  |    \ /  / /  /|  |/  / /  [_ /  / 
+    |  \_/  /  / |  |  D  /  / /  / |  /  / |    _]  /  
+    |   |  /   \ |  |    /   \/   \ /  \_ |    [/     \
+    |   |  \     |  |    \    \    \      |    |       \
+    |   \  |     |  \    |     \    \     \    |     |\_|
+)";
+
+    vector<MenuItem> menu = {
+        {"Ham Sandwich",3.50},
+        {"Cheese Burger", 6.50},
+        {"Double Cheese Burger", 8.50},
+        {"Crispy Chicken Burger", 7.50},
+        {"Double Crispy Burger", 8.50},
+        {"Beef Ramly Burger", 8.50},
+        {"Double Beef Ramly Burger", 10.50},
+        {"Chicken Chop", 10.50},
+        {"Fried Rice Vermicelli", 8.50},
+        {"Hainanese Chicken rice", 7.50},
+        {"Noodle", 8.50},
+        {"Seafood Fried Rice", 12.50},
+        {"Yangzhou Fried Rice", 10.50},
+        {"Omurice", 8.50},
+        {"Latte", 8.50},
+        {"Mocha", 8.50},
+        {"Black Coffee", 8.50},
+        {"Cappuccino", 8.50},
+        {"Chocolate Milk", 7.50},
+        {"Apple Juice", 7.50},
+        {"Watermelon Juice", 7.50},
+        {"Mixed Fruit Juice", 8.50},
+        {"Mango Shake", 7.50},
+        {"Dragon Fruit Shake", 7.50},
+        {"Banana Split", 14.50},
+        {"French Fries", 6.50},
+        {"Cheese Fries", 7.50},
+        {"Small Sausages", 7.50}
+    };
+
+    vector<OrderItem> order;
+    string customerName;
+
+    displayRestaurantInfo(restaurantName, restaurantLogo);
+
+    mainMenu(order, menu, customerName);
+
+    return 0;
+}
